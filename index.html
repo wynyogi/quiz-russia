@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Russian Alphabet Quiz</title>
+    <style>
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: #f1f5f9;
+            color: #0f172a;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+        }
+
+        .container {
+            background: white;
+            padding: 2rem;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+            width: 90%;
+            max-width: 400px;
+            text-align: center;
+        }
+
+        .status-header {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.85rem;
+            color: #64748b;
+            margin-bottom: 1rem;
+            font-weight: bold;
+        }
+
+        .mode-badge {
+            background: #e2e8f0;
+            padding: 2px 8px;
+            border-radius: 4px;
+            text-transform: uppercase;
+        }
+
+        .speaker-box {
+            background: #3b82f6;
+            width: 80px;
+            height: 80px;
+            margin: 1.5rem auto;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-size: 2.5rem;
+            cursor: pointer;
+            color: white;
+            transition: transform 0.1s;
+        }
+
+        .speaker-box:active { transform: scale(0.9); }
+
+        .instruction {
+            margin-bottom: 2rem;
+            font-size: 1.1rem;
+            color: #334155;
+        }
+
+        .options-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 12px;
+        }
+
+        .btn-option {
+            font-family: inherit;
+            background: white;
+            border: 2px solid #e2e8f0;
+            padding: 18px;
+            font-size: 1.6rem;
+            border-radius: 12px;
+            cursor: pointer;
+            transition: all 0.2s;
+            color: #1e293b;
+        }
+
+        .btn-option:hover:not([disabled]) { border-color: #3b82f6; background: #f8fafc; }
+        .correct { background: #22c55e !important; border-color: #22c55e !important; color: white !important; }
+        .wrong { background: #ef4444 !important; border-color: #ef4444 !important; color: white !important; }
+
+        .result-screen h2 { color: #1e293b; }
+        .percentage { font-size: 3rem; font-weight: 800; color: #3b82f6; margin: 10px 0; }
+        
+        .btn-action {
+            margin-top: 20px;
+            padding: 15px;
+            width: 100%;
+            background: #0f172a;
+            color: white;
+            border: none;
+            border-radius: 12px;
+            font-weight: bold;
+            cursor: pointer;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="quiz-container">
+    <div class="status-header">
+        <span id="progress-text">Question 1 / 33</span>
+        <span class="mode-badge" id="mode-text">Main Round</span>
+    </div>
+    
+    <div class="instruction">Listen and choose the correct letter:</div>
+    
+    <div class="speaker-box" onclick="playVoice()">🔊</div>
+    
+    <div class="options-grid" id="options"></div>
+</div>
+
+<script>
+    const fullAlphabet = [
+        { v: "А а", s: "А" }, { v: "Б б", s: "Б" }, { v: "В в", s: "В" },
+        { v: "Г г", s: "Г" }, { v: "Д д", s: "Д" }, { v: "Е е", s: "Е" },
+        { v: "Ё ё", s: "Ё" }, { v: "Ж ж", s: "Ж" }, { v: "З з", s: "З" },
+        { v: "И и", s: "И" }, { v: "Й й", s: "Й" }, { v: "К к", s: "К" },
+        { v: "Л л", s: "Л" }, { v: "М м", s: "М" }, { v: "Н н", s: "Н" },
+        { v: "О о", s: "О" }, { v: "П п", s: "П" }, { v: "Р р", s: "Р" },
+        { v: "С с", s: "С" }, { v: "Т т", s: "Т" }, { v: "У у", s: "У" },
+        { v: "Ф ф", s: "Ф" }, { v: "Х х", s: "Х" }, { v: "Ц ц", s: "Ц" },
+        { v: "Ч ч", s: "Ч" }, { v: "Ш ш", s: "Ш" }, { v: "Щ щ", s: "Щ" },
+        { v: "Ъ ъ", s: "Твёрдый знак" }, { v: "Ы ы", s: "Ы" }, 
+        { v: "Ь ь", s: "Мягкий знак" }, { v: "Э э", s: "Э" }, 
+        { v: "Ю ю", s: "Ю" }, { v: "Я я", s: "Я" }
+    ];
+
+    let currentQuestions = [...fullAlphabet];
+    let remedyList = [];
+    let currentIdx = 0;
+    let correctCount = 0;
+    let isRemedyMode = false;
+    let initialTotal = fullAlphabet.length;
+
+    function playVoice() {
+        window.speechSynthesis.cancel();
+        const utterance = new SpeechSynthesisUtterance(currentQuestions[currentIdx].s);
+        utterance.lang = 'ru-RU';
+        utterance.rate = 0.8;
+        window.speechSynthesis.speak(utterance);
+    }
+
+    function loadQuestion() {
+        const total = currentQuestions.length;
+        document.getElementById('progress-text').innerText = `Letter ${currentIdx + 1} / ${total}`;
+        document.getElementById('mode-text').innerText = isRemedyMode ? "Remedy Session" : "Main Round";
+        
+        const item = currentQuestions[currentIdx];
+        
+        // Generate choices
+        let choices = [item.v];
+        while(choices.length < 4) {
+            let rand = fullAlphabet[Math.floor(Math.random() * fullAlphabet.length)].v;
+            if(!choices.includes(rand)) choices.push(rand);
+        }
+        choices.sort(() => Math.random() - 0.5);
+
+        const optionsDiv = document.getElementById('options');
+        optionsDiv.innerHTML = '';
+        choices.forEach(c => {
+            const btn = document.createElement('button');
+            btn.className = 'btn-option';
+            btn.innerText = c;
+            btn.onclick = () => checkAnswer(c, btn);
+            optionsDiv.appendChild(btn);
+        });
+
+        setTimeout(playVoice, 500);
+    }
+
+    function checkAnswer(selected, btn) {
+        const correct = currentQuestions[currentIdx].v;
+        const allBtns = document.querySelectorAll('.btn-option');
+        allBtns.forEach(b => b.disabled = true);
+
+        if(selected === correct) {
+            btn.classList.add('correct');
+            if(!isRemedyMode) correctCount++;
+        } else {
+            btn.classList.add('wrong');
+            allBtns.forEach(b => { if(b.innerText === correct) b.classList.add('correct'); });
+            
+            // Add to remedy if not already there
+            if(!remedyList.find(i => i.v === currentQuestions[currentIdx].v)) {
+                remedyList.push(currentQuestions[currentIdx]);
+            }
+        }
+
+        setTimeout(() => {
+            currentIdx++;
+            if(currentIdx < currentQuestions.length) {
+                loadQuestion();
+            } else {
+                handleRoundEnd();
+            }
+        }, 1200);
+    }
+
+    function handleRoundEnd() {
+        if(!isRemedyMode) {
+            showPreRemedyResult();
+        } else {
+            showFinalResult();
+        }
+    }
+
+    function showPreRemedyResult() {
+        const percentage = Math.round((correctCount / initialTotal) * 100);
+        const container = document.getElementById('quiz-container');
+        
+        let remedyHtml = remedyList.length > 0 
+            ? `<p>You have <b>${remedyList.length}</b> letters to review.</p>
+               <button class="btn-action" onclick="startRemedy()">Start Remedy Session</button>`
+            : `<p>Perfect score! No remedy needed.</p>
+               <button class="btn-action" onclick="location.reload()">Play Again</button>`;
+
+        container.innerHTML = `
+            <div class="result-screen">
+                <h2>Main Round Result</h2>
+                <div class="percentage">${percentage}%</div>
+                <p>Correct: ${correctCount} out of ${initialTotal}</p>
+                ${remedyHtml}
+            </div>
+        `;
+    }
+
+    function startRemedy() {
+        isRemedyMode = true;
+        currentQuestions = [...remedyList];
+        remedyList = []; // Reset for potential second remedy
+        currentIdx = 0;
+        
+        // Restore UI
+        const container = document.getElementById('quiz-container');
+        container.innerHTML = `
+            <div class="status-header">
+                <span id="progress-text"></span>
+                <span class="mode-badge" id="mode-text"></span>
+            </div>
+            <div class="instruction">Listen and choose the correct letter:</div>
+            <div class="speaker-box" onclick="playVoice()">🔊</div>
+            <div class="options-grid" id="options"></div>
+        `;
+        loadQuestion();
+    }
+
+    function showFinalResult() {
+        const container = document.getElementById('quiz-container');
+        container.innerHTML = `
+            <div class="result-screen">
+                <h2>All Done!</h2>
+                <p>You have finished the remedy session.</p>
+                <div class="speaker-box" style="background:#22c55e">✔</div>
+                <button class="btn-action" onclick="location.reload()">Restart Quiz</button>
+            </div>
+        `;
+    }
+
+    // Initialize
+    loadQuestion();
+</script>
+
+</body>
+</html>
